@@ -10,4 +10,7 @@ pydantic-settings==2.5.2
 psycopg[binary]>=3.0.0
 deepface==0.0.89
 tf_keras>=2.20.0
+web3>=6.0.0
+py-solc-x>=2.0.0
+eth-account>=0.8.0
 

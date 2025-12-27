@@ -9,7 +9,16 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.database import init_db
 from backend import database as db
-from backend.routes import voters, votes, admin, auth, admin_enhanced
+from backend.routes import voters, votes, admin, auth, admin_enhanced, contract_routes
+from backend.contract import initialize_contract
+from backend.contract_config import (
+    CONTRACT_ADDRESS,
+    RPC_URL,
+    PRIVATE_KEY,
+    get_contract_abi,
+    is_contract_configured,
+    get_contract_config
+)
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -39,12 +48,13 @@ app.include_router(votes.router)
 app.include_router(admin.router)
 app.include_router(auth.router)
 app.include_router(admin_enhanced.router)
+app.include_router(contract_routes.router)
 
 
 # Initialize database and add sample data
 @app.on_event("startup")
 async def startup_event():
-    """Initialize database on startup"""
+    """Initialize database and smart contract on startup"""
     print("Initializing database...")
     init_db()
     
@@ -65,6 +75,35 @@ async def startup_event():
             print(f"Database already contains {existing_candidates} candidates")
     except Exception as e:
         print(f"Error initializing candidates: {str(e)}")
+    
+    # Initialize smart contract connection
+    print("\nInitializing smart contract connection...")
+    try:
+        if is_contract_configured():
+            contract_abi = get_contract_abi()
+            private_key = PRIVATE_KEY if PRIVATE_KEY else None
+            
+            initialize_contract(
+                contract_address=CONTRACT_ADDRESS,
+                contract_abi=contract_abi,
+                rpc_url=RPC_URL,
+                private_key=private_key
+            )
+            print(f"✓ Smart contract initialized successfully at {CONTRACT_ADDRESS}")
+        else:
+            config = get_contract_config()
+            print("⚠ Smart contract not fully configured. Some endpoints will be unavailable.")
+            print(f"  Contract address: {'✓' if config['contract_address'] else '✗'}")
+            print(f"  ABI configured: {'✓' if config['abi_configured'] else '✗'}")
+            print(f"  Private key: {'✓' if config['private_key_configured'] else '✗ (optional, needed for voting)'}")
+            print("\nTo configure the contract, set environment variables:")
+            print("  - CONTRACT_ADDRESS: Deployed contract address")
+            print("  - CONTRACT_ABI_PATH: Path to ABI JSON file")
+            print("  - RPC_URL: Ethereum RPC endpoint (default: Alchemy)")
+            print("  - PRIVATE_KEY: Private key for signing transactions (optional)")
+    except Exception as e:
+        print(f"⚠ Error initializing smart contract: {str(e)}")
+        print("  Smart contract endpoints will not be available.")
 
 
 # Frontend routes (removed - React frontend handles all UI)
